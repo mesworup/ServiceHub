@@ -40,4 +40,4 @@ class Availability(models.Model):
         ordering = ['date', 'start_time']
 
     def __str__(self):
-        return self.user.username
+        return f"{self.provider.user.username} - {self.date} ({self.start_time} - {self.end_time})"
