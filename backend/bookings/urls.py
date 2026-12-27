@@ -3,7 +3,10 @@ from .views import (
     BookingCreateView,
     MyBookingsView,
     CancelBookingView,
-    ProviderBookingsView
+    ProviderBookingsView,
+    AcceptBookingView,
+    RejectBookingView,
+    CompleteBookingView
 )
 urlpatterns = [
     path('', BookingCreateView.as_view(), name='create-booking'),
@@ -13,9 +16,29 @@ urlpatterns = [
         CancelBookingView.as_view(),
         name='cancel-booking'
     ),
+    
     path(
     'provider/my/',
     ProviderBookingsView.as_view(),
     name='provider-bookings'
-),
+    ),
+    
+    path(
+    '<int:pk>/accept/',
+    AcceptBookingView.as_view(),
+    name='accept-booking'
+    ),
+    
+    path(
+        '<int:pk>/reject/',
+        RejectBookingView.as_view(),
+        name='reject-booking'
+    ),
+    
+    path(
+        '<int:pk>/complete/',
+        CompleteBookingView.as_view(),
+        name='complete-booking'
+    ),
+    
 ]

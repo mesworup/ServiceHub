@@ -74,3 +74,75 @@ class CancelBookingView(APIView):
             {"message": "Booking cancelled successfully."},
             status=status.HTTP_200_OK
         )
+    
+class ProviderBookingActionView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    action = None
+    allowed_status = None
+    new_status = None
+    success_message = None
+
+    def patch(self, request, pk):
+        with transaction.atomic():
+            booking = Booking.objects.select_for_update().filter(
+                pk=pk,
+                provider__user=request.user
+            ).first()
+
+            if booking is None:
+                return Response(
+                    {"error": "Booking not found."},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            if booking.status != self.allowed_status:
+                return Response(
+                    {
+                        "error": (
+                            f"Cannot {self.action} a booking "
+                            f"with status '{booking.status}'."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if self.new_status == 'rejected':
+                slot = Availability.objects.select_for_update().get(
+                    pk=booking.availability_id
+                )
+                slot.is_available = True
+                slot.save(update_fields=['is_available'])
+
+            booking.status = self.new_status
+            booking.save(update_fields=['status'])
+
+        return Response(
+            {
+                "message": self.success_message,
+                "booking_id": booking.id,
+                "status": booking.status
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+class AcceptBookingView(ProviderBookingActionView):
+    action = 'accept'
+    allowed_status = 'pending'
+    new_status = 'confirmed'
+    success_message = 'Booking accepted successfully.'
+
+
+class RejectBookingView(ProviderBookingActionView):
+    action = 'reject'
+    allowed_status = 'pending'
+    new_status = 'rejected'
+    success_message = 'Booking rejected successfully.'
+
+
+class CompleteBookingView(ProviderBookingActionView):
+    action = 'complete'
+    allowed_status = 'confirmed'
+    new_status = 'completed'
+    success_message = 'Booking completed successfully.'
