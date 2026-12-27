@@ -1,9 +1,9 @@
+
 from django.db import models
 from django.conf import settings
 
-# Create your models here.
-class ProviderProfile(models.Model):
 
+class ProviderProfile(models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -17,8 +17,11 @@ class ProviderProfile(models.Model):
         related_name='providers'
     )
     is_available = models.BooleanField(default=True)
-    
-# each provider ko available appointment slots store garna
+
+    def __str__(self):
+        return self.user.username
+
+
 class Availability(models.Model):
     provider = models.ForeignKey(
         ProviderProfile,
@@ -33,11 +36,8 @@ class Availability(models.Model):
     def __str__(self):
         return (
             f"{self.provider.user.username} - "
-            f"{self.date} {self.start_time}"
+            f"{self.date} ({self.start_time} - {self.end_time})"
         )
 
     class Meta:
         ordering = ['date', 'start_time']
-
-    def __str__(self):
-        return f"{self.provider.user.username} - {self.date} ({self.start_time} - {self.end_time})"

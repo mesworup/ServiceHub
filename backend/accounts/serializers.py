@@ -1,8 +1,11 @@
+
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 User = get_user_model()
+
 
 class RegisterSerializer(serializers.ModelSerializer):
 
@@ -10,6 +13,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         write_only=True,
         validators=[validate_password]
     )
+
     class Meta:
         model = User
         fields = [
@@ -37,3 +41,19 @@ class RegisterSerializer(serializers.ModelSerializer):
         )
 
         return user
+
+
+# Custom Login Serializer
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+
+        data['user'] = {
+            'id': self.user.id,
+            'username': self.user.username,
+            'email': self.user.email,
+            'role': self.user.role,
+        }
+
+        return data

@@ -27,6 +27,23 @@ class MyBookingsView(generics.ListAPIView):
             'provider',
             'availability'
         )
+        
+
+class ProviderBookingsView(generics.ListAPIView):
+    serializer_class = BookingSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Booking.objects.filter(
+            provider__user=self.request.user
+        ).select_related(
+            'customer',
+            'service',
+            'provider',
+            'provider__user',
+            'availability'
+        )
+
 
 class CancelBookingView(APIView):
     permission_classes = [IsAuthenticated]

@@ -2,7 +2,8 @@ from django.urls import path
 from .views import (
     BookingCreateView,
     MyBookingsView,
-    CancelBookingView
+    CancelBookingView,
+    ProviderBookingsView
 )
 urlpatterns = [
     path('', BookingCreateView.as_view(), name='create-booking'),
@@ -12,4 +13,9 @@ urlpatterns = [
         CancelBookingView.as_view(),
         name='cancel-booking'
     ),
+    path(
+    'provider/my/',
+    ProviderBookingsView.as_view(),
+    name='provider-bookings'
+),
 ]
