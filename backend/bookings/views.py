@@ -8,6 +8,7 @@ from django.db import transaction
 from .models import Booking
 from .serializers import BookingSerializer
 from providers.models import Availability
+from rest_framework.permissions import BasePermission
 
 
 # Create your views here.
@@ -146,3 +147,35 @@ class CompleteBookingView(ProviderBookingActionView):
     allowed_status = 'confirmed'
     new_status = 'completed'
     success_message = 'Booking completed successfully.'
+    
+
+
+# Admin permission
+class IsAdminUser(BasePermission):
+    def has_permission(self, request, view):
+        return (
+            request.user.is_authenticated
+            and request.user.role == "admin"
+        )
+
+
+# Admin booking management
+class AdminBookingListView(generics.ListAPIView):
+    serializer_class = BookingSerializer
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get_queryset(self):
+        queryset = Booking.objects.select_related(
+            'customer',
+            'provider',
+            'provider__user',
+            'service',
+            'availability'
+        ).order_by('-created_at')
+
+        booking_status = self.request.query_params.get('status')
+
+        if booking_status:
+            queryset = queryset.filter(status=booking_status)
+
+        return queryset
