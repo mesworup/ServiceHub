@@ -4,6 +4,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
+from .serializers import AdminUserSerializer
 
 from .models import User
 from .serializers import (
@@ -63,3 +64,10 @@ class AdminDashboardView(APIView):
         }
 
         return Response(data)
+
+
+class AdminUserListView(generics.ListAPIView):
+    serializer_class = AdminUserSerializer
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    queryset = User.objects.all().order_by('-date_joined')
