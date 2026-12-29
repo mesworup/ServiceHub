@@ -1,0 +1,40 @@
+
+@import "tailwindcss";
+
+@theme {
+  /* Primary colors */
+  --color-light-green: #EFF6FF;
+  --color-soft-green: #DBEAFE;
+  --color-muted-green: #2563EB;
+  --color-white: #FFFFFF;
+
+  /* Text and borders */
+  --color-text-main: #1E293B;
+  --color-text-muted: #64748B;
+  --color-border-soft: #E2E8F0;
+
+  /* Additional blue theme colors */
+  --color-primary: #2563EB;
+  --color-primary-dark: #172554;
+  --color-primary-light: #EFF6FF;
+  --color-surface: #FFFFFF;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #EFF6FF;
+  color: #1E293B;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+a {
+  transition: all 0.2s ease;
+}
