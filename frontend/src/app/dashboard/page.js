@@ -6,20 +6,34 @@ import { useRouter } from "next/navigation";
 import {
   cancelBooking,
   getMyBookings,
+  getMyReviews,
+  createReview,
 } from "../../lib/api";
 
 export default function DashboardPage() {
   const router = useRouter();
 
   const [bookings, setBookings] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState("");
+  const [reviewError, setReviewError] = useState("");
+
   async function loadBookings() {
     try {
-      const customerBookings = await getMyBookings();
+      const [customerBookings, customerReviews] = await Promise.all([
+        getMyBookings(),
+        getMyReviews(),
+      ]);
 
       setBookings(customerBookings);
+      setReviews(customerReviews);
       setError("");
     } catch (err) {
       setError(err.message);
@@ -52,6 +66,43 @@ export default function DashboardPage() {
     }
   }
 
+  function openReviewForm(bookingId) {
+    setSelectedBooking(bookingId);
+    setRating(5);
+    setComment("");
+    setReviewError("");
+    setReviewMessage("");
+  }
+
+  async function handleSubmitReview(bookingId) {
+    if (rating < 1 || rating > 5) {
+      setReviewError("Please select a rating between 1 and 5.");
+      return;
+    }
+
+    setSubmitting(true);
+    setReviewError("");
+    setReviewMessage("");
+
+    try {
+      const newReview = await createReview({
+        booking: bookingId,
+        rating,
+        comment,
+      });
+
+      setReviews((previous) => [...previous, newReview]);
+      setSelectedBooking(null);
+      setComment("");
+      setRating(5);
+      setReviewMessage("Your review was submitted successfully!");
+    } catch (err) {
+      setReviewError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const activeCount = bookings.filter(
     (booking) =>
       booking.status === "pending" || booking.status === "confirmed"
@@ -71,6 +122,12 @@ export default function DashboardPage() {
     };
 
     return styles[status] || "bg-slate-100 text-slate-600 border-slate-200";
+  }
+
+  function getBookingReview(bookingId) {
+    return reviews.find(
+      (review) => String(review.booking) === String(bookingId)
+    );
   }
 
   return (
@@ -231,68 +288,189 @@ export default function DashboardPage() {
 
           {/* BOOKING CARDS */}
           <div className="mt-7 space-y-5">
-            {bookings.map((booking) => (
-              <div
-                key={booking.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-blue-200 hover:shadow-md md:p-6"
-              >
-                <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+            {bookings.map((booking) => {
+              const existingReview = getBookingReview(booking.id);
+              const isReviewOpen = selectedBooking === booking.id;
 
-                  {/* BOOKING INFORMATION */}
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="text-lg font-bold text-slate-900">
-                        {booking.service_name || `Service #${booking.service}`}
-                      </h3>
+              return (
+                <div
+                  key={booking.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-blue-200 hover:shadow-md md:p-6"
+                >
+                  <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
 
-                      <span
-                        className={`rounded-full border px-3 py-1 text-xs font-bold capitalize ${getStatusStyle(
-                          booking.status
-                        )}`}
-                      >
-                        {booking.status}
-                      </span>
+                    {/* BOOKING INFORMATION */}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <h3 className="text-lg font-bold text-slate-900">
+                          {booking.service_name || `Service #${booking.service}`}
+                        </h3>
+
+                        <span
+                          className={`rounded-full border px-3 py-1 text-xs font-bold capitalize ${getStatusStyle(
+                            booking.status
+                          )}`}
+                        >
+                          {booking.status}
+                        </span>
+                      </div>
+
+                      <p className="mt-3 text-sm text-slate-500">
+                        Booking ID:{" "}
+                        <span className="font-semibold text-slate-700">
+                          #{booking.id}
+                        </span>
+                      </p>
+
+                      <p className="mt-2 text-sm text-slate-500">
+                        Provider:{" "}
+                        <span className="font-medium text-slate-700">
+                          {booking.provider_name || `Provider #${booking.provider}`}
+                        </span>
+                      </p>
+
+                      <p className="mt-2 text-sm text-slate-500">
+                        Address:{" "}
+                        <span className="font-medium text-slate-700">
+                          {booking.address}
+                        </span>
+                      </p>
                     </div>
 
-                    <p className="mt-3 text-sm text-slate-500">
-                      Booking ID:{" "}
-                      <span className="font-semibold text-slate-700">
-                        #{booking.id}
-                      </span>
-                    </p>
+                    {/* ACTIONS */}
+                    <div className="flex shrink-0 flex-wrap items-center gap-3">
+                      {(booking.status === "pending" ||
+                        booking.status === "confirmed") && (
+                        <button
+                          onClick={() => handleCancel(booking.id)}
+                          className="rounded-xl border border-red-200 bg-white px-5 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-50"
+                        >
+                          Cancel Booking
+                        </button>
+                      )}
 
-                    <p className="mt-2 text-sm text-slate-500">
-                      Provider:{" "}
-                      <span className="font-medium text-slate-700">
-                        {booking.provider_name || `Provider #${booking.provider}`}
-                      </span>
-                    </p>
+                      {booking.status === "completed" && !existingReview && (
+                        <button
+                          onClick={() => openReviewForm(booking.id)}
+                          className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700"
+                        >
+                          ⭐ Write a Review
+                        </button>
+                      )}
 
-                    <p className="mt-2 text-sm text-slate-500">
-                      Address:{" "}
-                      <span className="font-medium text-slate-700">
-                        {booking.address}
-                      </span>
-                    </p>
+                      {existingReview && (
+                        <span className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700">
+                          ✓ Reviewed
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* ACTIONS */}
-                  <div className="flex shrink-0 items-center gap-3">
-                    {(booking.status === "pending" ||
-                      booking.status === "confirmed") && (
-                      <button
-                        onClick={() => handleCancel(booking.id)}
-                        className="rounded-xl border border-red-200 bg-white px-5 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-50"
-                      >
-                        Cancel Booking
-                      </button>
-                    )}
-                  </div>
+                  {/* EXISTING REVIEW */}
+                  {existingReview && (
+                    <div className="mt-5 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+                      <p className="text-xs font-bold tracking-wider text-emerald-700">
+                        YOUR REVIEW
+                      </p>
 
+                      <p className="mt-2 text-xl tracking-widest text-amber-500">
+                        {"★".repeat(existingReview.rating)}
+                        <span className="text-slate-300">
+                          {"★".repeat(5 - existingReview.rating)}
+                        </span>
+                      </p>
+
+                      {existingReview.comment && (
+                        <p className="mt-2 text-sm leading-6 text-slate-700">
+                          {existingReview.comment}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* REVIEW FORM */}
+                  {isReviewOpen && (
+                    <div className="mt-5 rounded-2xl border border-blue-100 bg-blue-50/60 p-5">
+                      <h4 className="text-lg font-bold text-slate-900">
+                        Rate your experience
+                      </h4>
+
+                      <p className="mt-1 text-sm text-slate-500">
+                        How was your service?
+                      </p>
+
+                      {/* STAR RATING */}
+                      <div className="mt-4 flex gap-2">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => setRating(star)}
+                            aria-label={`Rate ${star} out of 5 stars`}
+                            className={`text-3xl transition hover:scale-110 ${
+                              star <= rating
+                                ? "text-amber-400"
+                                : "text-slate-300"
+                            }`}
+                          >
+                            ★
+                          </button>
+                        ))}
+                      </div>
+
+                      <p className="mt-2 text-sm font-semibold text-slate-600">
+                        {rating} out of 5 stars
+                      </p>
+
+                      {/* COMMENT */}
+                      <textarea
+                        value={comment}
+                        onChange={(e) => setComment(e.target.value)}
+                        placeholder="Share your experience (optional)..."
+                        rows={4}
+                        disabled={submitting}
+                        className="mt-4 w-full rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                      />
+
+                      {reviewError && (
+                        <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                          {reviewError}
+                        </p>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap gap-3">
+                        <button
+                          onClick={() => handleSubmitReview(booking.id)}
+                          disabled={submitting}
+                          className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {submitting ? "Submitting..." : "Submit Review"}
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setSelectedBooking(null);
+                            setReviewError("");
+                          }}
+                          disabled={submitting}
+                          className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-100"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
+
+          {reviewMessage && (
+            <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-700">
+              {reviewMessage}
+            </p>
+          )}
 
         </div>
       </div>

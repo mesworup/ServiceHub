@@ -1,7 +1,21 @@
 
 import Link from "next/link";
 
-export default function ServiceCard({ service }) {
+export default function ServiceCard({ service, reviews = [] }) {
+  const serviceReviews = reviews.filter(
+    (review) => Number(review.service) === Number(service.id)
+  );
+
+  const reviewCount = serviceReviews.length;
+
+  const averageRating =
+    reviewCount > 0
+      ? serviceReviews.reduce(
+          (total, review) => total + review.rating,
+          0
+        ) / reviewCount
+      : 0;
+
   return (
     <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-2 hover:border-blue-200 hover:shadow-xl">
 
@@ -29,6 +43,30 @@ export default function ServiceCard({ service }) {
         <h3 className="text-xl font-bold text-slate-900 transition group-hover:text-blue-600">
           {service.name}
         </h3>
+
+        {/* CUSTOMER RATINGS */}
+        <div className="mt-2 flex items-center gap-2">
+          {reviewCount > 0 ? (
+            <>
+              <span className="text-sm tracking-wide text-amber-500">
+                {"★".repeat(Math.round(averageRating))}
+                {"☆".repeat(5 - Math.round(averageRating))}
+              </span>
+
+              <span className="text-sm font-bold text-slate-700">
+                {averageRating.toFixed(1)}
+              </span>
+
+              <span className="text-xs text-slate-400">
+                ({reviewCount} {reviewCount === 1 ? "review" : "reviews"})
+              </span>
+            </>
+          ) : (
+            <span className="text-xs text-slate-400">
+              No reviews yet
+            </span>
+          )}
+        </div>
 
         <p className="mt-3 line-clamp-3 min-h-[72px] text-sm leading-6 text-slate-500">
           {service.description}

@@ -564,3 +564,83 @@ export async function getAdminBookings(status = "") {
 
   return Array.isArray(data) ? data : data.results || [];
 }
+
+
+// Get logged-in customer's reviews
+export async function getMyReviews() {
+  const token = localStorage.getItem("access");
+
+  if (!token) {
+    throw new Error("Please log in first.");
+  }
+
+  const response = await fetch(`${API_URL}/reviews/all/`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    cache: "no-store",
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || "Unable to load reviews.");
+  }
+
+  return Array.isArray(data) ? data : data.results || [];
+}
+
+
+// Create a review
+export async function createReview(reviewData) {
+  const token = localStorage.getItem("access");
+
+  if (!token) {
+    throw new Error("Please log in first.");
+  }
+
+  const response = await fetch(`${API_URL}/reviews/`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(reviewData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    const message =
+      typeof data === "object"
+        ? Object.entries(data)
+            .map(([key, value]) =>
+              `${key}: ${Array.isArray(value) ? value.join(", ") : value}`
+            )
+            .join("\n")
+        : "Unable to submit review.";
+
+    throw new Error(message);
+  }
+
+  return data;
+}
+
+
+// Get public reviews, optionally filtered by service
+export async function getPublicReviews(serviceId = "") {
+  const query = serviceId ? `?service=${serviceId}` : "";
+
+  const response = await fetch(
+    `${API_URL}/reviews/public/${query}`,
+    { cache: "no-store" }
+  );
+
+  if (!response.ok) {
+    throw new Error("Unable to load public reviews.");
+  }
+
+  const data = await response.json();
+
+  return Array.isArray(data) ? data : data.results || [];
+}
