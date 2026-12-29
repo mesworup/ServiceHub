@@ -1,44 +1,86 @@
-# ServiceHub — Home Service Booking Platform
+# ServiceHub | Home Service Booking Platform
 
-ServiceHub is a full-stack web application that connects customers with service providers, making it easier to discover, book, and manage everyday home services.
+A full-stack home service booking platform built with **Django REST Framework, Next.js, React, and PostgreSQL**. ServiceHub connects customers with service providers through a convenient platform for discovering services, managing availability, and handling bookings.
 
-The platform provides separate experiences for customers, service providers, and administrators, with role-based access and secure API authentication.
+---
 
-## Features
+## Overview
 
-### Customer
-- Browse available home services.
-- View service providers and their availability.
-- Book services by selecting an available time slot.
-- View personal bookings.
+ServiceHub is designed to simplify the process of finding and booking everyday home services. It provides dedicated dashboards and functionality for three types of users: customers, service providers, and administrators.
+
+The application features RESTful APIs, JWT-based authentication, role-based access control, and a responsive frontend interface.
+
+## Key Features
+
+### Customer Portal
+- Browse and explore available home services.
+- View service providers and their available time slots.
+- Book services based on provider availability.
+- View booking history and current booking status.
 - Cancel bookings when permitted.
 
-### Service Provider
-- Manage availability and time slots.
-- View incoming customer bookings.
+### Service Provider Portal
+- Manage service availability and time slots.
+- View incoming customer booking requests.
 - Accept or reject booking requests.
 - Mark accepted bookings as completed.
-- Manage their service availability.
+- Monitor booking activity through a dedicated dashboard.
 
-### Administrator
-- View platform statistics and dashboard.
+### Admin Portal
+- View platform statistics and booking summaries.
 - Manage registered users.
-- Create, edit, activate, and deactivate services.
-- View and filter all bookings.
-- Monitor booking statuses.
+- Create, update, activate, and deactivate services.
+- View and filter platform-wide bookings.
+- Monitor booking statuses and platform activity.
 
 ## Technology Stack
 
-| Layer | Technologies |
+| Category | Technology |
 |---|---|
-| Frontend | Next.js, React, JavaScript |
+| Frontend Framework | Next.js |
+| UI Library | React |
+| Programming Language | JavaScript |
 | Styling | Tailwind CSS |
-| Backend | Python, Django |
-| API | Django REST Framework |
-| Authentication | JWT |
+| Backend Framework | Django |
+| REST API | Django REST Framework |
+| Authentication | JSON Web Tokens (JWT) |
 | Database | PostgreSQL |
 | API Testing | Postman |
-| Version Control | Git and GitHub |
+| Version Control | Git & GitHub |
+
+## Application Screenshots
+
+### 1. Homepage
+![ServiceHub Homepage](frontend/public/screenshots/homepage.png)
+
+### 2. Services Listing
+![Services Listing](frontend/public/screenshots/services.png)
+
+### 3. Customer Booking
+![Customer Booking](frontend/public/screenshots/customer-booking.png)
+
+### 4. Customer Dashboard
+![Customer Dashboard](frontend/public/screenshots/customer-dashboard.png)
+
+### 5. Provider Dashboard
+![Provider Dashboard](frontend/public/screenshots/provider-dashboard.png)
+
+### 6. Provider Availability Management
+![Provider Availability](frontend/public/screenshots/provider-availability.png)
+
+### 7. Admin Dashboard
+![Admin Dashboard](frontend/public/screenshots/admin-dashboard.png)
+
+### 8. Admin User Management
+![Admin Users](frontend/public/screenshots/admin-users.png)
+
+### 9. Admin Service Management
+![Admin Services](frontend/public/screenshots/admin-services.png)
+
+### 10. Admin Booking Management
+![Admin Bookings](frontend/public/screenshots/admin-bookings.png)
+
+---
 
 ## Project Structure
 
@@ -51,49 +93,70 @@ ServiceHub/
 │   ├── providers/
 │   ├── reviews/
 │   ├── services/
+│   ├── config/
 │   ├── manage.py
 │   └── requirements.txt
 │
 ├── frontend/
+│   ├── public/
+│   │   └── screenshots/
 │   ├── src/
 │   │   ├── app/
 │   │   ├── components/
 │   │   └── lib/
-│   ├── public/
-│   └── package.json
+│   ├── package.json
+│   └── package-lock.json
 │
+├── .gitignore
 └── README.md
 ```
 
-## Installation and Setup
+## Getting Started
 
-### 1. Clone the repository
+Follow the instructions below to run ServiceHub locally.
+
+### Prerequisites
+
+Make sure you have the following installed:
+
+- Python
+- Node.js and npm
+- PostgreSQL
+- Git
+
+### 1. Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/mesworup/ServiceHub
 cd ServiceHub
 ```
 
 ### 2. Backend Setup
 
-Open a terminal:
+Navigate to the backend directory:
 
 ```powershell
 cd backend
+```
 
+Create and activate a virtual environment:
+
+```powershell
 python -m venv venv
-
 .\venv\Scripts\activate
+```
 
+Install backend dependencies:
+
+```powershell
 pip install -r requirements.txt
 ```
 
-Configure your PostgreSQL database and Django environment settings.
+Configure your PostgreSQL database and Django environment settings according to your local setup.
 
-Run database migrations:
+Apply database migrations:
 
 ```powershell
-python manage.py makemigrations
 python manage.py migrate
 ```
 
@@ -103,21 +166,25 @@ Start the Django development server:
 python manage.py runserver
 ```
 
-Backend runs at:
+Backend server:
 
 `http://127.0.0.1:8000/`
 
 ### 3. Frontend Setup
 
-Open another terminal:
+Open a separate terminal and navigate to the frontend directory from the project root:
 
 ```powershell
 cd frontend
+```
 
+Install dependencies:
+
+```powershell
 npm install
 ```
 
-Create a `.env.local` file inside the frontend folder:
+Create a `.env.local` file inside the frontend directory:
 
 ```env
 NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api
@@ -129,92 +196,82 @@ Start the Next.js development server:
 npm run dev
 ```
 
-Frontend runs at:
+Frontend application:
 
 `http://localhost:3000`
 
-## Authentication and User Roles
+---
 
-ServiceHub uses JWT authentication for protected API endpoints.
+## Core Application Workflow
 
-The platform supports three user roles:
+1. Customers browse the available home services.
+2. Customers select a service and an appropriate provider.
+3. Available provider time slots are displayed.
+4. Customers submit booking requests with their service address and additional notes.
+5. Providers review incoming booking requests.
+6. Providers accept or reject booking requests.
+7. Accepted bookings can be marked as completed.
+8. Customers can track their bookings through their dashboard.
 
-- **Customer:** Browse and book services.
-- **Provider:** Manage availability and bookings.
-- **Admin:** Manage users, services, and platform bookings.
+The backend validates booking requests and prevents conflicting active bookings for the same availability slot.
 
-Access to protected functionality is controlled through role-based permissions.
+## API Modules
 
-## Booking Workflow
+The backend is organised into dedicated Django applications:
 
-1. Customer browses available services.
-2. Customer selects a service and provider.
-3. Customer chooses an available time slot.
-4. Customer submits a booking request.
-5. Provider accepts or rejects the request.
-6. Provider marks an accepted booking as completed.
-7. Customer can track booking status through their dashboard.
-
-The backend validates booking information and prevents conflicting active bookings for the same availability slot.
-
-## API Overview
-
-The backend exposes REST API endpoints for:
-
-| Module | Purpose |
+| Application | Responsibility |
 |---|---|
-| Authentication | Registration and login |
-| Services | Browse and manage services |
-| Providers | Provider information and availability |
-| Bookings | Create and manage bookings |
-| Admin | Platform management and statistics |
+| `accounts` | User registration, authentication, and roles |
+| `services` | Service information and management |
+| `providers` | Provider profiles and availability |
+| `bookings` | Booking creation and lifecycle management |
+| `reviews` | Review-related functionality |
 
-API testing can be performed using Postman.
+The REST API supports customer, provider, and administrator operations, with protected endpoints using JWT authentication and role-based permissions.
 
-## Screenshots
+API endpoints can be tested using Postman.
 
-Screenshots of the application will be added here.
+## Security and Validation
 
-### Homepage
-<!-- Add homepage screenshot here -->
+- JWT-based authentication for protected endpoints.
+- Role-based access permissions.
+- Server-side validation of booking requests.
+- Provider and service relationship validation.
+- Availability ownership validation.
+- Prevention of conflicting active bookings.
 
-### Services
-<!-- Add services screenshot here -->
+## Future Enhancements
 
-### Customer Dashboard
-<!-- Add customer dashboard screenshot here -->
-
-### Provider Dashboard
-<!-- Add provider dashboard screenshot here -->
-
-### Admin Dashboard
-<!-- Add admin dashboard screenshot here -->
-
-## Future Improvements
+Potential improvements for future versions include:
 
 - Online payment integration.
 - Email and SMS booking notifications.
 - Advanced service search and filtering.
-- Customer reviews and ratings.
-- Production deployment and monitoring.
+- Customer reviews and rating features.
+- Production deployment and application monitoring.
 
 ## Learning Outcomes
 
-This project demonstrates practical experience with:
+Developing ServiceHub provided practical experience in:
 
-- Full-stack web development.
-- REST API development using Django REST Framework.
-- React and Next.js application development.
-- PostgreSQL database integration.
-- JWT authentication and role-based authorization.
-- CRUD operations and database relationships.
-- API testing and Git-based version control.
+- Building a full-stack web application.
+- Designing and developing RESTful APIs.
+- Integrating Django REST Framework with PostgreSQL.
+- Building frontend interfaces using React and Next.js.
+- Implementing JWT authentication and role-based authorization.
+- Managing database relationships and booking workflows.
+- Performing API testing using Postman.
+- Using Git and GitHub for project version control.
 
 ---
 
-**Developed as a Full-Stack Development Project**
+## Project Information
 
-**Project:** ServiceHub  
-**Frontend:** Next.js and React  
-**Backend:** Django REST Framework  
-**Database:** PostgreSQL
+**Project Name:** ServiceHub  
+**Project Type:** Full-Stack Web Application  
+**Frontend:** Next.js, React, Tailwind CSS  
+**Backend:** Python, Django REST Framework  
+**Database:** PostgreSQL  
+**Authentication:** JWT
+
+**Developed as part of a Full-Stack Development Project.**
