@@ -21,9 +21,9 @@ export default function ServiceCard({ service, reviews = [] }) {
 
       {/* SERVICE IMAGE */}
       <div className="relative overflow-hidden">
-        {service.image_url ? (
+        {service.image ? (
           <img
-            src={service.image_url}
+            src={service.image}
             alt={service.name}
             className="h-48 w-full object-cover transition duration-500 group-hover:scale-105"
           />

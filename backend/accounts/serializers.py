@@ -1,8 +1,11 @@
 
+from django.db import transaction
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
+from providers.models import ProviderProfile
 
 User = get_user_model()
 
@@ -32,6 +35,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             )
         return value
 
+    @transaction.atomic
     def create(self, validated_data):
         password = validated_data.pop('password')
 
@@ -40,10 +44,15 @@ class RegisterSerializer(serializers.ModelSerializer):
             **validated_data
         )
 
+        if user.role == 'provider':
+            ProviderProfile.objects.create(
+                user=user,
+                address=''
+            )
+
         return user
 
 
-# Custom Login Serializer
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
@@ -59,8 +68,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
-# Admin User Serializer
 class AdminUserSerializer(serializers.ModelSerializer):
+
     class Meta:
         model = User
         fields = [

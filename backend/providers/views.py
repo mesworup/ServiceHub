@@ -1,3 +1,6 @@
+
+from django.utils import timezone
+
 from rest_framework import generics
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework.exceptions import PermissionDenied
@@ -5,11 +8,6 @@ from rest_framework.exceptions import PermissionDenied
 from .models import ProviderProfile, Availability
 from .serializers import ProviderSerializer, AvailabilitySerializer
 
-
-# - Providers only see their own availability in the management endpoint.
-# - Providers can create their own slots.
-# - Providers cannot edit or delete booked slots.
-# - Customers can still use the existing public availability endpoint.
 
 class IsProvider(BasePermission):
     def has_permission(self, request, view):
@@ -25,15 +23,21 @@ class ProviderListView(generics.ListAPIView):
     permission_classes = [AllowAny]
 
 
-# Public endpoint: customers can view available slots.
+# Public endpoint: customers only see future available slots.
 class AvailabilityListView(generics.ListAPIView):
     serializer_class = AvailabilitySerializer
     permission_classes = [AllowAny]
 
     def get_queryset(self):
+        now = timezone.localtime()
+
         return Availability.objects.filter(
             provider_id=self.kwargs['provider_id'],
-            is_available=True
+            is_available=True,
+            date__gte=timezone.localdate()
+        ).exclude(
+            date=timezone.localdate(),
+            start_time__lte=now.time()
         )
 
 

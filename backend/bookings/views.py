@@ -1,25 +1,36 @@
-from django.shortcuts import render
-from rest_framework import generics
-from rest_framework.permissions import IsAuthenticated
+
+from datetime import datetime
+
+from django.db import transaction
+from django.utils import timezone
+
+from rest_framework import generics, status
+from rest_framework.permissions import IsAuthenticated, BasePermission
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
-from django.db import transaction
+
 from .models import Booking
 from .serializers import BookingSerializer
 from providers.models import Availability
-from rest_framework.permissions import BasePermission
 
 
-# Create your views here.
+class IsCustomer(BasePermission):
+    def has_permission(self, request, view):
+        return (
+            request.user.is_authenticated
+            and request.user.role == 'customer'
+        )
+
 
 class BookingCreateView(generics.CreateAPIView):
     serializer_class = BookingSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsCustomer]
+
 
 class MyBookingsView(generics.ListAPIView):
     serializer_class = BookingSerializer
     permission_classes = [IsAuthenticated]
+
     def get_queryset(self):
         return Booking.objects.filter(
             customer=self.request.user
@@ -28,7 +39,7 @@ class MyBookingsView(generics.ListAPIView):
             'provider',
             'availability'
         )
-        
+
 
 class ProviderBookingsView(generics.ListAPIView):
     serializer_class = BookingSerializer
@@ -48,34 +59,42 @@ class ProviderBookingsView(generics.ListAPIView):
 
 class CancelBookingView(APIView):
     permission_classes = [IsAuthenticated]
+
     def patch(self, request, pk):
         with transaction.atomic():
             booking = Booking.objects.select_for_update().filter(
                 pk=pk,
                 customer=request.user
             ).first()
+
             if booking is None:
                 return Response(
                     {"error": "Booking not found."},
                     status=status.HTTP_404_NOT_FOUND
                 )
+
             if booking.status not in ['pending', 'confirmed']:
                 return Response(
                     {"error": "This booking cannot be cancelled."},
                     status=status.HTTP_400_BAD_REQUEST
                 )
+
             slot = Availability.objects.select_for_update().get(
                 pk=booking.availability_id
             )
+
             booking.status = 'cancelled'
             booking.save(update_fields=['status'])
+
             slot.is_available = True
             slot.save(update_fields=['is_available'])
+
         return Response(
             {"message": "Booking cancelled successfully."},
             status=status.HTTP_200_OK
         )
-    
+
+
 class ProviderBookingActionView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -107,6 +126,28 @@ class ProviderBookingActionView(APIView):
                     },
                     status=status.HTTP_400_BAD_REQUEST
                 )
+
+            # Prevent completing a booking before its scheduled time.
+            if self.new_status == 'completed':
+                availability = booking.availability
+
+                slot_datetime = timezone.make_aware(
+                    datetime.combine(
+                        availability.date,
+                        availability.start_time
+                    )
+                )
+
+                if timezone.now() < slot_datetime:
+                    return Response(
+                        {
+                            "error": (
+                                "This booking cannot be marked as completed "
+                                "before its scheduled date and time."
+                            )
+                        },
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
 
             if self.new_status == 'rejected':
                 slot = Availability.objects.select_for_update().get(
@@ -147,10 +188,8 @@ class CompleteBookingView(ProviderBookingActionView):
     allowed_status = 'confirmed'
     new_status = 'completed'
     success_message = 'Booking completed successfully.'
-    
 
 
-# Admin permission
 class IsAdminUser(BasePermission):
     def has_permission(self, request, view):
         return (
@@ -159,7 +198,6 @@ class IsAdminUser(BasePermission):
         )
 
 
-# Admin booking management
 class AdminBookingListView(generics.ListAPIView):
     serializer_class = BookingSerializer
     permission_classes = [IsAuthenticated, IsAdminUser]

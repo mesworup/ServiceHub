@@ -1,4 +1,9 @@
+
+from datetime import datetime
+
+from django.utils import timezone
 from rest_framework import serializers
+
 from .models import Booking
 
 
@@ -50,6 +55,11 @@ class BookingSerializer(serializers.ModelSerializer):
         service = attrs['service']
         availability = attrs['availability']
 
+        if not service.is_active:
+            raise serializers.ValidationError(
+                "This service is currently inactive and cannot be booked."
+            )
+
         if not provider.is_available:
             raise serializers.ValidationError(
                 "This provider is currently unavailable."
@@ -68,6 +78,19 @@ class BookingSerializer(serializers.ModelSerializer):
         if not availability.is_available:
             raise serializers.ValidationError(
                 "This time slot is unavailable."
+            )
+
+        # Reject past availability slots.
+        slot_datetime = timezone.make_aware(
+            datetime.combine(
+                availability.date,
+                availability.start_time
+            )
+        )
+
+        if slot_datetime <= timezone.now():
+            raise serializers.ValidationError(
+                "You cannot book a past availability slot."
             )
 
         return attrs
