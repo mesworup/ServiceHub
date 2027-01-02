@@ -11,6 +11,43 @@ import {
   completeBooking,
 } from "../../../lib/api";
 
+// Format date without timezone shifting
+function formatBookingDate(date) {
+  if (!date) return "Not provided";
+
+  const [year, month, day] = date.split("-");
+
+  if (!year || !month || !day) return date;
+
+  return new Date(
+    Number(year),
+    Number(month) - 1,
+    Number(day)
+  ).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+// Convert 24-hour time to 12-hour format
+function formatBookingTime(time) {
+  if (!time) return "Not provided";
+
+  const [hours, minutes] = time.split(":");
+
+  if (hours === undefined || minutes === undefined) return time;
+
+  const date = new Date();
+  date.setHours(Number(hours), Number(minutes), 0, 0);
+
+  return date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 export default function ProviderDashboard() {
   const router = useRouter();
 
@@ -238,6 +275,7 @@ export default function ProviderDashboard() {
 
                 {/* BOOKING DETAILS */}
                 <div className="space-y-4 rounded-xl bg-slate-50 p-5">
+
                   <InfoRow
                     label="Customer"
                     value={booking.customer_name}
@@ -250,10 +288,31 @@ export default function ProviderDashboard() {
                     icon="📍"
                   />
 
+                  {/* APPOINTMENT DATE AND TIME */}
+                  <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+                    <p className="mb-3 text-xs font-bold uppercase tracking-wide text-blue-600">
+                      Appointment Details
+                    </p>
+
+                    <InfoRow
+                      label="Appointment Date"
+                      value={formatBookingDate(booking.date)}
+                      icon="📅"
+                    />
+
+                    <div className="mt-3">
+                      <InfoRow
+                        label="Appointment Time"
+                        value={`${formatBookingTime(booking.start_time)} – ${formatBookingTime(booking.end_time)}`}
+                        icon="🕒"
+                      />
+                    </div>
+                  </div>
+
                   <InfoRow
                     label="Availability ID"
                     value={booking.availability}
-                    icon="📅"
+                    icon="🔖"
                   />
 
                   <InfoRow

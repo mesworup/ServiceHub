@@ -24,6 +24,22 @@ class BookingSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    # Appointment date and time from the availability slot.
+    date = serializers.DateField(
+        source='availability.date',
+        read_only=True
+    )
+
+    start_time = serializers.TimeField(
+        source='availability.start_time',
+        read_only=True
+    )
+
+    end_time = serializers.TimeField(
+        source='availability.end_time',
+        read_only=True
+    )
+
     class Meta:
         model = Booking
         fields = [
@@ -35,6 +51,9 @@ class BookingSerializer(serializers.ModelSerializer):
             'service',
             'service_name',
             'availability',
+            'date',
+            'start_time',
+            'end_time',
             'address',
             'notes',
             'status',
@@ -46,6 +65,9 @@ class BookingSerializer(serializers.ModelSerializer):
             'customer_name',
             'provider_name',
             'service_name',
+            'date',
+            'start_time',
+            'end_time',
             'status',
             'created_at'
         ]

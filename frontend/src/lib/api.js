@@ -1,19 +1,100 @@
+
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+
+// Refresh the access token using the stored refresh token.
+async function refreshAccessToken() {
+  const refresh = localStorage.getItem("refresh");
+
+  if (!refresh) {
+    throw new Error("No refresh token available.");
+  }
+
+  const response = await fetch(`${API_URL}/auth/refresh/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ refresh }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Session refresh failed.");
+  }
+
+  const data = await response.json();
+
+  if (!data.access) {
+    throw new Error("No new access token received.");
+  }
+
+  localStorage.setItem("access", data.access);
+
+  // SimpleJWT may return a new refresh token when rotation is enabled.
+  if (data.refresh) {
+    localStorage.setItem("refresh", data.refresh);
+  }
+
+  return data.access;
+}
+
+// Send authenticated requests and automatically refresh expired access tokens.
+async function authenticatedFetch(url, options = {}) {
+  let access = localStorage.getItem("access");
+
+  if (!access) {
+    throw new Error("Please log in first.");
+  }
+
+  const makeRequest = (token) => {
+    const headers = new Headers(options.headers);
+
+    headers.set("Authorization", `Bearer ${token}`);
+
+    return fetch(url, {
+      ...options,
+      headers,
+    });
+  };
+
+  let response = await makeRequest(access);
+
+  if (response.status !== 401) {
+    return response;
+  }
+
+  try {
+    access = await refreshAccessToken();
+  } catch (error) {
+    localStorage.removeItem("access");
+    localStorage.removeItem("refresh");
+    localStorage.removeItem("user");
+
+    window.dispatchEvent(new Event("authChange"));
+
+    throw new Error("Your session has expired. Please log in again.");
+  }
+
+  // Retry the original request once with the new access token.
+  return makeRequest(access);
+}
+
+// Get all active services (public)
 export async function getServices() {
   const response = await fetch(`${API_URL}/services/`, {
     cache: "no-store",
   });
+
   if (!response.ok) {
     throw new Error("Unable to load services.");
   }
+
   const data = await response.json();
+
   return Array.isArray(data) ? data : data.results || [];
 }
 
-// for login
-
-
+// Login
 export async function loginUser(username, password) {
   const response = await fetch(`${API_URL}/auth/login/`, {
     method: "POST",
@@ -29,21 +110,16 @@ export async function loginUser(username, password) {
     throw new Error(data.detail || "Login failed.");
   }
 
-  // Save JWT tokens
   localStorage.setItem("access", data.access);
   localStorage.setItem("refresh", data.refresh);
-
-  // Save user information and role
   localStorage.setItem("user", JSON.stringify(data.user));
-  
+
   window.dispatchEvent(new Event("authChange"));
+
   return data;
 }
 
-
-
-//for register
-
+// Register
 export async function registerUser(userData) {
   const response = await fetch(`${API_URL}/auth/register/`, {
     method: "POST",
@@ -64,41 +140,26 @@ export async function registerUser(userData) {
   return data;
 }
 
-
-// read booking
+// Get logged-in customer's bookings
 export async function getMyBookings() {
-  const token = localStorage.getItem("access");
-
-  const response = await fetch(`${API_URL}/bookings/my/`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+  const response = await authenticatedFetch(`${API_URL}/bookings/my/`, {
     cache: "no-store",
   });
 
-  if (!response.ok) {
-    throw new Error("Unable to load bookings.");
-  }
-
   const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || "Unable to load bookings.");
+  }
 
   return Array.isArray(data) ? data : data.results || [];
 }
 
-// Read provider bookings
+// Get provider bookings
 export async function getProviderBookings() {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `${API_URL}/bookings/provider/my/`,
     {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
       cache: "no-store",
     }
   );
@@ -112,22 +173,12 @@ export async function getProviderBookings() {
   return Array.isArray(data) ? data : data.results || [];
 }
 
-
 // Accept booking
 export async function acceptBooking(bookingId) {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `${API_URL}/bookings/${bookingId}/accept/`,
     {
       method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
     }
   );
 
@@ -142,19 +193,10 @@ export async function acceptBooking(bookingId) {
 
 // Reject booking
 export async function rejectBooking(bookingId) {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `${API_URL}/bookings/${bookingId}/reject/`,
     {
       method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
     }
   );
 
@@ -169,42 +211,31 @@ export async function rejectBooking(bookingId) {
 
 // Complete booking
 export async function completeBooking(bookingId) {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `${API_URL}/bookings/${bookingId}/complete/`,
     {
       method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
     }
   );
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error || data.detail || "Failed to complete booking.");
+    throw new Error(
+      data.error || data.detail || "Failed to complete booking."
+    );
   }
 
   return data;
 }
 
-
-//cancel booking
+// Cancel booking
 export async function cancelBooking(bookingId) {
-  const token = localStorage.getItem("access");
-
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `${API_URL}/bookings/${bookingId}/cancel/`,
     {
       method: "PATCH",
       headers: {
-        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
     }
@@ -219,8 +250,7 @@ export async function cancelBooking(bookingId) {
   return data;
 }
 
-
-// providers
+// Get providers (public)
 export async function getProviders() {
   const response = await fetch(`${API_URL}/providers/`, {
     cache: "no-store",
@@ -235,6 +265,7 @@ export async function getProviders() {
   return Array.isArray(data) ? data : data.results || [];
 }
 
+// Get provider availability (public)
 export async function getProviderAvailability(providerId) {
   const response = await fetch(
     `${API_URL}/providers/${providerId}/availability/`,
@@ -250,17 +281,11 @@ export async function getProviderAvailability(providerId) {
   return Array.isArray(data) ? data : data.results || [];
 }
 
+// Create booking
 export async function createBooking(bookingData) {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in before booking a service.");
-  }
-
-  const response = await fetch(`${API_URL}/bookings/`, {
+  const response = await authenticatedFetch(`${API_URL}/bookings/`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(bookingData),
@@ -272,7 +297,9 @@ export async function createBooking(bookingData) {
     const message =
       typeof data === "object"
         ? Object.entries(data)
-            .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : value}`)
+            .map(([key, value]) =>
+              `${key}: ${Array.isArray(value) ? value.join(", ") : value}`
+            )
             .join("\n")
         : "Booking failed.";
 
@@ -282,23 +309,14 @@ export async function createBooking(bookingData) {
   return data;
 }
 
-
-// Provider availability management
-
-// Get logged-in provider's availability slots
+// Get logged-in provider's availability
 export async function getMyAvailability() {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(`${API_URL}/providers/my/availability/`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    cache: "no-store",
-  });
+  const response = await authenticatedFetch(
+    `${API_URL}/providers/my/availability/`,
+    {
+      cache: "no-store",
+    }
+  );
 
   const data = await response.json();
 
@@ -309,46 +327,13 @@ export async function getMyAvailability() {
   return Array.isArray(data) ? data : data.results || [];
 }
 
-// Create a new availability slot
+// Create availability slot
 export async function createAvailability(availabilityData) {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(`${API_URL}/providers/my/availability/`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(availabilityData),
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(JSON.stringify(data));
-  }
-
-  return data;
-}
-
-// Update an availability slot
-export async function updateAvailability(id, availabilityData) {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(
-    `${API_URL}/providers/my/availability/${id}/`,
+  const response = await authenticatedFetch(
+    `${API_URL}/providers/my/availability/`,
     {
-      method: "PATCH",
+      method: "POST",
       headers: {
-        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(availabilityData),
@@ -364,21 +349,34 @@ export async function updateAvailability(id, availabilityData) {
   return data;
 }
 
-// Delete an unused availability slot
-export async function deleteAvailability(id) {
-  const token = localStorage.getItem("access");
+// Update availability slot
+export async function updateAvailability(id, availabilityData) {
+  const response = await authenticatedFetch(
+    `${API_URL}/providers/my/availability/${id}/`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(availabilityData),
+    }
+  );
 
-  if (!token) {
-    throw new Error("Please log in first.");
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(JSON.stringify(data));
   }
 
-  const response = await fetch(
+  return data;
+}
+
+// Delete availability slot
+export async function deleteAvailability(id) {
+  const response = await authenticatedFetch(
     `${API_URL}/providers/my/availability/${id}/`,
     {
       method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
     }
   );
 
@@ -397,21 +395,14 @@ export async function deleteAvailability(id) {
   return true;
 }
 
-
 // Get admin dashboard statistics
 export async function getAdminDashboard() {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(`${API_URL}/auth/admin/dashboard/`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    cache: "no-store",
-  });
+  const response = await authenticatedFetch(
+    `${API_URL}/auth/admin/dashboard/`,
+    {
+      cache: "no-store",
+    }
+  );
 
   const data = await response.json();
 
@@ -422,20 +413,14 @@ export async function getAdminDashboard() {
   return data;
 }
 
-// Get all users for admin management
+// Get all users for admin
 export async function getAdminUsers() {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(`${API_URL}/auth/admin/users/`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    cache: "no-store",
-  });
+  const response = await authenticatedFetch(
+    `${API_URL}/auth/admin/users/`,
+    {
+      cache: "no-store",
+    }
+  );
 
   const data = await response.json();
 
@@ -446,16 +431,9 @@ export async function getAdminUsers() {
   return Array.isArray(data) ? data : data.results || [];
 }
 
-
-
 // Get all services for admin
 export async function getAdminServices() {
-  const token = localStorage.getItem("access");
-
-  const response = await fetch(`${API_URL}/services/admin/`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+  const response = await authenticatedFetch(`${API_URL}/services/admin/`, {
     cache: "no-store",
   });
 
@@ -468,14 +446,11 @@ export async function getAdminServices() {
   return Array.isArray(data) ? data : data.results || [];
 }
 
-// Create a service
+// Create a service (admin)
 export async function createAdminService(serviceData) {
-  const token = localStorage.getItem("access");
-
-  const response = await fetch(`${API_URL}/services/admin/`, {
+  const response = await authenticatedFetch(`${API_URL}/services/admin/`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(serviceData),
@@ -490,18 +465,18 @@ export async function createAdminService(serviceData) {
   return data;
 }
 
-// Update a service
+// Update a service (admin)
 export async function updateAdminService(id, serviceData) {
-  const token = localStorage.getItem("access");
-
-  const response = await fetch(`${API_URL}/services/admin/${id}/`, {
-    method: "PATCH",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(serviceData),
-  });
+  const response = await authenticatedFetch(
+    `${API_URL}/services/admin/${id}/`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(serviceData),
+    }
+  );
 
   const data = await response.json();
 
@@ -512,23 +487,23 @@ export async function updateAdminService(id, serviceData) {
   return data;
 }
 
-// Delete a service
+// Delete a service (admin)
 export async function deleteAdminService(id) {
-  const token = localStorage.getItem("access");
-
-  const response = await fetch(`${API_URL}/services/admin/${id}/`, {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
+  const response = await authenticatedFetch(
+    `${API_URL}/services/admin/${id}/`,
+    {
+      method: "DELETE",
+    }
+  );
 
   if (!response.ok) {
     let data = {};
 
     try {
       data = await response.json();
-    } catch {}
+    } catch {
+      // Response may not contain JSON.
+    }
 
     throw new Error(data.detail || "Unable to delete service.");
   }
@@ -536,22 +511,13 @@ export async function deleteAdminService(id) {
   return true;
 }
 
-// Get all bookings for admin management
+// Get all bookings for admin
 export async function getAdminBookings(status = "") {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
   const query = status ? `?status=${status}` : "";
 
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `${API_URL}/bookings/admin/all/${query}`,
     {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
       cache: "no-store",
     }
   );
@@ -565,19 +531,9 @@ export async function getAdminBookings(status = "") {
   return Array.isArray(data) ? data : data.results || [];
 }
 
-
 // Get logged-in customer's reviews
 export async function getMyReviews() {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(`${API_URL}/reviews/all/`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+  const response = await authenticatedFetch(`${API_URL}/reviews/all/`, {
     cache: "no-store",
   });
 
@@ -590,19 +546,11 @@ export async function getMyReviews() {
   return Array.isArray(data) ? data : data.results || [];
 }
 
-
 // Create a review
 export async function createReview(reviewData) {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const response = await fetch(`${API_URL}/reviews/`, {
+  const response = await authenticatedFetch(`${API_URL}/reviews/`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(reviewData),
@@ -625,7 +573,6 @@ export async function createReview(reviewData) {
 
   return data;
 }
-
 
 // Get public reviews, optionally filtered by service
 export async function getPublicReviews(serviceId = "") {

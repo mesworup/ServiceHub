@@ -1,5 +1,9 @@
 documentation
 
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
 
 # Python / Django
 __pycache__/

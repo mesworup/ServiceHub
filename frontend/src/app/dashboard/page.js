@@ -124,6 +124,38 @@ export default function DashboardPage() {
     return styles[status] || "bg-slate-100 text-slate-600 border-slate-200";
   }
 
+  function formatBookingDate(date) {
+    if (!date) return "Not available";
+
+    const [year, month, day] = date.split("-");
+    const localDate = new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day)
+    );
+
+    return localDate.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+
+  function formatBookingTime(time) {
+    if (!time) return "Not available";
+
+    const [hours, minutes] = time.split(":");
+
+    const date = new Date();
+    date.setHours(Number(hours), Number(minutes), 0, 0);
+
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+  }
+
   function getBookingReview(bookingId) {
     return reviews.find(
       (review) => String(review.booking) === String(bookingId)
@@ -329,7 +361,37 @@ export default function DashboardPage() {
                         </span>
                       </p>
 
-                      <p className="mt-2 text-sm text-slate-500">
+                      {/* APPOINTMENT DATE AND TIME */}
+                      <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+                        <p className="text-xs font-bold tracking-wider text-blue-600">
+                          APPOINTMENT DETAILS
+                        </p>
+
+                        <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">
+                              Date
+                            </p>
+
+                            <p className="mt-1 text-sm font-bold text-slate-800">
+                              📅 {formatBookingDate(booking.date)}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">
+                              Time
+                            </p>
+
+                            <p className="mt-1 text-sm font-bold text-slate-800">
+                              🕒 {formatBookingTime(booking.start_time)} -{" "}
+                              {formatBookingTime(booking.end_time)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="mt-3 text-sm text-slate-500">
                         Address:{" "}
                         <span className="font-medium text-slate-700">
                           {booking.address}
